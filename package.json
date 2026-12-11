@@ -1,0 +1,12 @@
+{
+  "name": "subwaytrain",
+  "private": true,
+  "type": "module",
+  "description": "SUBWAYTRAIN — corrida infinita voxel 3D com o desafio No Coin",
+  "dependencies": {
+    "@netlify/blobs": "^11.1.13"
+  },
+  "devDependencies": {
+    "@netlify/functions": "^7.0.0"
+  }
+}

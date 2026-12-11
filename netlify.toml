@@ -1,28 +1,13 @@
-functionsDirectory = "/opt/build/repo/netlify/functions"
-functionsDirectoryOrigin = "config"
-plugins = []
-headers = []
-redirects = []
-
+# SUBWAYTRAIN — site estático publicado da raiz do repositório
+# (index.html, style.css e a pasta js/ ficam na raiz; não existe pasta public/).
 [build]
-publish = "/opt/build/repo/public"
-publishOrigin = "config"
-functions = "/opt/build/repo/netlify/functions"
-
-  [build.environment]
-
-  [build.processing]
-
-    [build.processing.css]
-
-    [build.processing.html]
-
-    [build.processing.images]
-
-    [build.processing.js]
-
-  [build.services]
+  publish = "."
+  functions = "netlify/functions"
 
 [functions]
+  node_bundler = "esbuild"
 
-  [functions."*"]
+[[headers]]
+  for = "/js/*"
+  [headers.values]
+    Cache-Control = "public, max-age=0, must-revalidate"
