@@ -404,7 +404,171 @@ export class Game {
       this.genS += this.speed * (0.85 + Math.random() * 0.4) + 4.5;
     }
   }
-      const cy = Math.max(0, p.y) * 0.55;
+   spawnRow(s) {
+    const d = clamp(this.elapsed / 120, 0, 1);
+    const tail = this.laneTail;
+    const lanes = new Array(3).fill(0).map((_, idx) => idx);
+    const free = lanes.filter((i) => tail[i] < s - 0.5);
+    if (!free.length) return;
+    if (free.length === 3 && this.elapsed > 3 && Math.random() < 0.22 + d * 0.12) {
+      const count = 3 + ((Math.random() * 2) | 0);
+      for (let lane = 0; lane < 3; lane++) this.placeCoins(lane, s, count, 0.85);
+      return;
+    }
+    const P = this.safeLane, reach = this.speed * 0.55 + 3.5;
+    const cands = free.filter((i) => i === P || (Math.abs(i - P) === 1 && tail[i] < s - reach));
+    let safe = P;
+    if (cands.length) safe = cands.includes(P) && Math.random() < 0.5 ? P : pick(cands);
+    else if (!free.includes(P)) safe = free.at(0);
+    this.safeLane = safe; this.safeRows.push({ s, lane: safe });
+    if (this.safeRows.length > 40) this.safeRows.shift();
+
+    const r = Math.random();
+    if (this.elapsed > 1.5 && r < 0.24 + d * 0.14) this.placeBarrier(safe, s);
+    else if (this.elapsed > 4 && r < 0.48 + d * 0.16) this.placeCoins(safe, s, 3 + ((Math.random() * 2) | 0));
+
+    const trainSpeed = 8 + d * 8;
+    for (const i of free) {
+      if (i === safe) continue;
+      const q = Math.random();
+      if (q < 0.14) continue;
+      if (q < 0.54) {
+        const T = (s - this.dist) / (this.speed + trainSpeed), sweep = trainSpeed * T + 10;
+        const ok = tail[i] < s - sweep && !this.safeRows.some((r2) => r2.lane === i && r2.s > s - sweep);
+        if (ok) {
+          const cars = 1 + ((Math.random() * (1.7 + d * 1.3)) | 0);
+          this.placeTrain(i, s, Math.min(3, cars), cars >= 2 && Math.random() < 0.4, trainSpeed);
+        } else this.placeCoins(i, s, 4 + ((Math.random() * 3) | 0));
+      } else if (q < 0.86) {
+        if (Math.random() < 0.35 && free.includes(1)) this.placeDiagonalCoins(i, i === 0 ? 1 : -1, s, 4);
+        else this.placeCoins(i, s, 4 + ((Math.random() * 3) | 0));
+      } else this.placeBarrier(i, s);
+    }
+  }
+
+  step(dt) {
+    const p = this.p;
+    if (this.jetpackAvailT > 0) this.jetpackAvailT = Math.max(0, this.jetpackAvailT - dt);
+    if (this.jetpackT > 0) {
+      this.jetpackT -= dt;
+      const mult = 2.1;
+      this.elapsed += dt * mult; this.speed = Math.min(MAX_SPEED, START_SPEED + this.elapsed * ACCEL * 1.35);
+      this.dist += this.speed * mult * dt;
+      for (const o of this.obs) if (o.v) o.s -= o.v * dt;
+      for (const c of this.coins) if (c.v) c.s -= c.v * dt;
+      p.prevX = p.x;
+      const dx = LANES[p.lane] - p.x, mv = LANE_SPEED * 1.2 * dt;
+      p.x += Math.abs(dx) <= mv ? dx : Math.sign(dx) * mv;
+      p.y += (8.5 - p.y) * Math.min(1, dt * 8); p.vy = 0; p.grounded = false; p.sliding = false;
+      if (this.jetpackT <= 0) {
+        this.jetpackT = 0; if (this.jetpackMesh) this.jetpackMesh.visible = false; this.hooks.onJetpack?.(false);
+        for (let i = this.obs.length - 1; i >= 0; i--) if (this.obs[i].s - this.dist < 28) { this.pools[this.obs[i].key].put(this.obs[i].mesh); this.obs.splice(i, 1); }
+        for (let i = this.coins.length - 1; i >= 0; i--) if (this.coins[i].s - this.dist < 28) { this.coinPool.put(this.coins[i].mesh); this.coins.splice(i, 1); }
+      }
+      this.recycleAndGenerate(); return;
+    }
+
+    this.elapsed += dt; this.speed = Math.min(MAX_SPEED, START_SPEED + this.elapsed * ACCEL); this.dist += this.speed * dt;
+    for (const o of this.obs) if (o.v) o.s -= o.v * dt;
+    for (const c of this.coins) if (c.v) c.s -= c.v * dt;
+    p.prevX = p.x;
+    const dx = LANES[p.lane] - p.x, mv = LANE_SPEED * dt;
+    p.x += Math.abs(dx) <= mv ? dx : Math.sign(dx) * mv;
+    if (p.jumpBuf > 0) {
+      p.jumpBuf -= dt;
+      if (p.grounded || p.airT < 0.1) { p.vy = JUMP_V; p.grounded = false; p.airT = 1; p.jumpBuf = 0; p.sliding = false; p.slideBuf = false; this.hooks.sfx?.('jump'); }
+    }
+    p.prevY = p.y; p.vy -= GRAV * dt; p.y += p.vy * dt;
+    if (p.sliding) { p.slideT -= dt; if (p.slideT <= 0) p.sliding = false; }
+
+    let floor = 0;
+    const top = p.y + (p.sliding ? PH_SLIDE : PH);
+    for (const o of this.obs) {
+      const zN = this.dist - o.s, zF = zN - o.len;
+      if (zF > PD || zN < -PD) continue;
+      const ox = LANES[o.lane];
+      if (Math.abs(p.x - ox) >= PW + OW) { o.ignore = false; continue; }
+      if (o.ignore) continue;
+      let hit = false;
+      if (o.type === 'train') { if (p.y >= TH - 0.6) floor = Math.max(floor, TH); else hit = true; }
+      else if (o.type === 'ramp') { const h = TH * clamp((this.dist - o.s) / RAMP, 0, 1); if (p.y >= h - 1.0) floor = Math.max(floor, h); else hit = true; }
+      else if (o.type === 'low') { if (p.y >= LOW_H - 0.35) floor = Math.max(floor, LOW_H); else hit = true; }
+      else if (o.type === 'high') { if (p.y < HIGH_TOP && top > HIGH_BOT) hit = true; }
+      if (hit) { if (Math.abs(p.prevX - ox) < PW + OW - 0.02) return this.die('Bateu de frente!'); this.scrape(o); if (this.state !== 'playing') return; }
+    }
+    if (p.y <= floor) {
+      const wasAir = !p.grounded && p.prevY > floor + 0.15;
+      p.y = floor; p.vy = 0;
+      if (!p.grounded) { p.grounded = true; if (wasAir) this.hooks.sfx?.('land'); if (p.slideBuf) this.startSlide(); }
+      p.airT = 0;
+    } else { if (p.grounded && p.vy <= 0) p.airT = 0; p.grounded = false; p.airT += dt; }
+
+    const ptop = p.y + (p.sliding ? PH_SLIDE : PH);
+    for (const c of this.coins) {
+      const zc = this.dist - c.s;
+      if (zc < -1 || zc > 1) continue;
+      const ddx = Math.max(Math.abs(LANES[c.lane] - p.x) - PW, 0), ddy = Math.max(p.y - c.y, c.y - ptop, 0), ddz = Math.max(Math.abs(zc) - PD, 0);
+      if (ddx * ddx + ddy * ddy + ddz * ddz < COIN_R * COIN_R) { c.mesh.visible = false; return this.die('Pegou uma moeda!', 'coin'); }
+    }
+    if (this.alertT > 0) { this.alertT -= dt; if (this.alertT <= 0) { this.alertT = 0; this.hooks.onAlert?.(false); } }
+    this.recycleAndGenerate();
+  }
+
+  recycleAndGenerate() {
+    for (let i = this.obs.length - 1; i >= 0; i--) if (this.dist - this.obs[i].s - this.obs[i].len > 16) { this.pools[this.obs[i].key].put(this.obs[i].mesh); this.obs.splice(i, 1); }
+    for (let i = this.coins.length - 1; i >= 0; i--) if (this.dist - this.coins[i].s > 12) { this.coinPool.put(this.coins[i].mesh); this.coins.splice(i, 1); }
+    this.generate();
+  }
+
+  scrape(o) {
+    o.ignore = true;
+    if (this.alertT > 0) { this.caught = true; return this.die('Raspou de novo e foi pego!'); }
+    this.alertT = ALERT_TIME; this.p.lane = this.p.prevLane; this.shake = 0.35;
+    this.hooks.sfx?.('alert'); this.hooks.onAlert?.(true);
+  }
+
+  die(reason, kind = 'crash') {
+    this.state = 'over'; this.deathReason = reason; this.shake = 0.5;
+    this.hooks.sfx?.(kind); if (this.alertT > 0) this.hooks.onAlert?.(false);
+    this.hooks.onGameOver?.(reason, this.elapsed);
+  }
+
+  frame(dt) {
+    dt = Math.min(dt, 0.05); this.time += dt;
+    if (this.state === 'playing') {
+      const n = Math.max(1, Math.ceil(dt / (1 / 60))), h = dt / n;
+      for (let i = 0; i < n && this.state === 'playing'; i++) this.step(h);
+    } else if (this.state === 'menu') this.dist = (this.dist || 0) + 7 * dt;
+    this.updateVisuals(dt); this.renderer.render(this.scene, this.camera);
+  }
+
+  updateVisuals(dt) {
+    const dist = this.dist || 0, p = this.p;
+    for (const d of this.decor) { while (dist - d.s > 34) d.s += DLEN; d.obj.position.z = dist - d.s; }
+    for (const pd of this.peds) {
+      pd.s += pd.dir * pd.speed * dt;
+      while (dist - pd.s > 34) pd.s += DLEN; while (dist - pd.s < -250) pd.s -= DLEN;
+      pd.obj.position.z = dist - pd.s; animateCharacter(pd.obj, this.time + pd.phase, { run: 0.45, freq: 6.5, dt });
+    }
+    if (this.scroll) this.scroll.position.z = dist % SLEEPER_SP;
+    for (const o of this.obs) o.mesh.position.z = dist - o.s - (o.len < 1 ? 0.15 : 0);
+    for (const c of this.coins) { c.mesh.position.set(LANES[c.lane], c.y, dist - c.s); c.mesh.rotation.y += dt * 4; }
+    const ch = this.player;
+    if (ch) {
+      ch.position.set(p.x, p.y, 0);
+      if (this.state === 'over') { ch.rotation.x += (1.35 - ch.rotation.x) * Math.min(1, dt * 10); ch.position.y = Math.max(0, p.y); }
+      else if (this.jetpackT > 0) { const lean = (LANES[p.lane] - p.x) * -0.15; ch.rotation.set(0.35, 0, lean); animateCharacter(ch, this.time, { air: true, slide: false, run: 0.2, freq: 5, dt }); }
+      else { const lean = (LANES[p.lane] - p.x) * -0.12; ch.rotation.set(0, 0, lean); const run = this.state === 'menu' ? 0.7 : 1; animateCharacter(ch, this.time, { air: !p.grounded && this.state === 'playing', slide: p.sliding, run, freq: this.state === 'menu' ? 9 : 10 + (this.speed || 16) * 0.12, dt }); }
+    }
+    const targetZ = this.caught && this.state === 'over' ? 1.6 : this.alertT > 0 ? 4.2 : 22;
+    this.chaserZ += (targetZ - this.chaserZ) * Math.min(1, dt * (this.alertT > 0 ? 3 : 1.5));
+    this.chaser.visible = this.chaserZ < 20 && this.state !== 'menu';
+    if (this.chaser.visible) { this.chaser.position.set(this.chaser.position.x + (p.x - this.chaser.position.x) * Math.min(1, dt * 4), 0, this.chaserZ); animateCharacter(this.chaser, this.time + 0.3, { run: 1, freq: 13, dt }); }
+    let pos, look;
+    if (this.state === 'menu') { pos = new THREE.Vector3(2.4, 2.7, -6.4); look = new THREE.Vector3(0, 1.4, 0); }
+    else {
+
+  const cy = Math.max(0, p.y) * 0.55;
       pos = new THREE.Vector3(p.x * 0.75, 7.8 + cy, 9.4);
       look = new THREE.Vector3(p.x * 0.6, 0.9 + cy, -8);
     }
