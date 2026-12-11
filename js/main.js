@@ -3,7 +3,8 @@ import { SKINS } from './models.js';
 import { MAPS } from './maps.js';
 import { AudioSys } from './audio.js';
 
-const FB_URL = 'https://firebaseio.com';
+const FB_URL = 'https://' + 'subwaytrain-1eb71-default-rtdb' + '.firebaseio.com';
+
 const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 const stage = $('#stage');
