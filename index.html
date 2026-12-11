@@ -1,0 +1,235 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#14121f" />
+  <title>NO COIN — Corrida Infinita Sem Moedas</title>
+  <meta name="description" content="Jogo 3D voxel de corrida infinita: sobreviva o máximo de tempo sem tocar em nenhuma moeda!" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@600;800;900&display=swap" rel="stylesheet" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22%3E%3Ccircle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22%23ffd23f%22 stroke=%22%23b37b00%22 stroke-width=%228%22/%3E%3Cpath d=%22M20 20L80 80%22 stroke=%22%23ff3b3b%22 stroke-width=%2212%22/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="/style.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="game"></canvas>
+    <div id="vignette"></div>
+
+    <!-- HUD -->
+    <div id="hud" class="hidden">
+      <div id="fps" class="hidden">-- FPS</div>
+      <div class="hud-top">
+        <div class="timer-box">
+          <span class="lbl"><i class="nocoin-ico"></i> SEM MOEDAS</span>
+          <span id="timer">00:00.000</span>
+        </div>
+        <div id="hudBest">Recorde: 00:00.000</div>
+      </div>
+      <button id="btnPause" class="hud-btn" aria-label="Pausar">❚❚</button>
+      <div id="alertBox" class="hidden">
+        <b>⚠ ALERTA!</b> O guarda está na sua cola. Não raspe de novo!
+        <div class="bar"><i id="alertBar"></i></div>
+      </div>
+    </div>
+
+    <!-- Teclas na tela: T invertido -->
+    <div id="keys" class="hidden" aria-label="Controles na tela">
+      <button class="key" data-k="up" style="grid-area: w">W<small>pular</small></button>
+      <button class="key" data-k="left" style="grid-area: a">A<small>esq.</small></button>
+      <button class="key" data-k="down" style="grid-area: s">S<small>deslizar</small></button>
+      <button class="key" data-k="right" style="grid-area: d">D<small>dir.</small></button>
+    </div>
+
+    <!-- Cadastro / Login -->
+    <section id="scrAuth" class="screen hidden">
+      <div class="card auth-card">
+        <div class="logo"><span class="no">NO</span> <span class="coin">C<i class="nocoin-ico big"></i>IN</span></div>
+        <p class="tag">Corra o máximo que puder <b>sem tocar em nenhuma moeda!</b></p>
+        <h2 id="authTitle">Criar conta</h2>
+        <form id="authForm" autocomplete="on">
+          <label>Nick
+            <input id="inNick" name="nick" maxlength="16" placeholder="Seu apelido" autocomplete="username" required />
+          </label>
+          <label>Senha
+            <input id="inPass" name="senha" type="password" placeholder="Mínimo 4 caracteres" autocomplete="new-password" required />
+          </label>
+          <p class="err" id="authErr"></p>
+          <button class="btn primary" id="authSubmit" type="submit">CADASTRAR</button>
+        </form>
+        <button class="link" id="authToggle" type="button">Já tem conta? Fazer Login</button>
+        <button class="link small" id="guestBtn" type="button">Jogar sem conta (offline)</button>
+      </div>
+    </section>
+
+    <!-- Carregando -->
+    <section id="scrLoading" class="screen">
+      <div class="loading"><div class="logo"><span class="no">NO</span> <span class="coin">C<i class="nocoin-ico big"></i>IN</span></div><p>Carregando…</p></div>
+    </section>
+
+    <!-- Menu principal -->
+    <section id="scrMenu" class="screen hidden menu">
+      <div class="menu-wrap">
+        <div class="logo big"><span class="no">NO</span> <span class="coin">C<i class="nocoin-ico big"></i>IN</span></div>
+        <p class="tag">Desafio: sobreviva sem pegar nenhuma moeda</p>
+        <div class="chip"><span id="mNick">—</span><span class="sep">•</span>Recorde <b id="mBest">00:00.000</b></div>
+        <button class="btn play" id="btnPlay">▶ JOGAR</button>
+        <div class="menu-grid">
+          <button class="mbtn" data-open="scrMaps"><span>🗺️</span>Mapas</button>
+          <button class="mbtn" data-open="scrSkins"><span>🧍</span>Skins</button>
+          <button class="mbtn" data-open="scrSkins" data-tab="codes"><span>🔑</span>Códigos</button>
+          <button class="mbtn" data-open="scrTop"><span>🏆</span>Top Global</button>
+          <button class="mbtn" data-open="scrSettings"><span>⚙️</span>Configurações</button>
+          <button class="mbtn" data-open="scrHelp"><span>❔</span>Como jogar</button>
+        </div>
+        <div class="menu-info">Mapa: <b id="mMap"></b> · Skin: <b id="mSkin"></b></div>
+        <button class="link light" id="btnLogout">Sair da conta</button>
+      </div>
+    </section>
+
+    <!-- Mapas -->
+    <section id="scrMaps" class="screen hidden">
+      <div class="card panel">
+        <h2>Mapas</h2>
+        <div id="mapList" class="map-list"></div>
+        <button class="btn back">VOLTAR</button>
+      </div>
+    </section>
+
+    <!-- Skins e Códigos -->
+    <section id="scrSkins" class="screen hidden">
+      <div class="card panel wide">
+        <div class="tabs">
+          <button class="tab active" data-tab="skins">Skins</button>
+          <button class="tab" data-tab="codes">Códigos</button>
+        </div>
+        <div class="tabpane" id="tabSkins">
+          <div class="skins-layout">
+            <div class="preview-box">
+              <canvas id="skinCanvas"></canvas>
+              <div class="pv-name" id="pvName"></div>
+              <div class="pv-desc" id="pvDesc"></div>
+              <button class="btn primary" id="btnUseSkin">USAR ESTA SKIN</button>
+            </div>
+            <div id="skinList" class="skin-list"></div>
+          </div>
+        </div>
+        <div class="tabpane hidden" id="tabCodes">
+          <p class="hint">Tem um código secreto? Digite abaixo para resgatar recompensas exclusivas.</p>
+          <form id="codeForm" class="code-form">
+            <input id="inCode" maxlength="20" placeholder="DIGITE O CÓDIGO" autocomplete="off" />
+            <button class="btn primary" type="submit">RESGATAR</button>
+          </form>
+          <p id="codeMsg" class="msg"></p>
+        </div>
+        <button class="btn back">VOLTAR</button>
+      </div>
+    </section>
+
+    <!-- Top Global -->
+    <section id="scrTop" class="screen hidden">
+      <div class="card panel">
+        <h2>🏆 Top Global — No Coin</h2>
+        <p class="hint">Os maiores tempos sobrevivendo sem tocar em moedas.</p>
+        <ol id="topList" class="top-list"></ol>
+        <button class="btn back">VOLTAR</button>
+      </div>
+    </section>
+
+    <!-- Como jogar -->
+    <section id="scrHelp" class="screen hidden">
+      <div class="card panel">
+        <h2>Como jogar</h2>
+        <ul class="help">
+          <li><b>PC:</b> A/D ou ←/→ trocam de faixa · W, ↑ ou Espaço pulam · S ou ↓ deslizam · Esc pausa.</li>
+          <li><b>Celular:</b> deslize o dedo para os lados, para cima (pular) ou para baixo (deslizar).</li>
+          <li><b>Moedas são proibidas!</b> Encostou em uma, acabou. Pule por cima ou troque de faixa.</li>
+          <li>Pule nos trens (ou suba pelas rampas) para correr em cima deles.</li>
+          <li>Bater de frente em trem ou barreira = fim de jogo.</li>
+          <li>Raspar na lateral te empurra de volta e chama o guarda. Raspou de novo durante o alerta? Pego!</li>
+          <li>Barreira baixa: pule. Barreira alta: deslize.</li>
+        </ul>
+        <button class="btn back">VOLTAR</button>
+      </div>
+    </section>
+
+    <!-- Configurações -->
+    <section id="scrSettings" class="screen hidden">
+      <div class="card panel settings">
+        <h2>Configurações</h2>
+        <div class="set-group">
+          <h3>Tela</h3>
+          <label class="check"><input type="checkbox" data-set="fps" /> <span>FPS na tela</span></label>
+          <label class="check"><input type="checkbox" data-set="keys" /> <span>Teclas na tela <em>(controle WASD em T invertido)</em></span></label>
+        </div>
+        <div class="set-group">
+          <h3>Áudio</h3>
+          <label class="check"><input type="checkbox" data-set="music" /> <span>Música</span></label>
+          <label class="check"><input type="checkbox" data-set="sfx" /> <span>Efeitos sonoros</span></label>
+          <label class="check"><input type="checkbox" data-set="moveOnly" /> <span>Só sons de movimento</span></label>
+        </div>
+        <div class="set-group">
+          <h3>Clima</h3>
+          <div class="seg" data-seg="weather">
+            <button data-v="sol">☀️ Ensolarado</button><button data-v="nublado">☁️ Nublado</button><button data-v="neve">❄️ Neve</button><button data-v="noite">🌙 Noite</button>
+          </div>
+        </div>
+        <div class="set-group">
+          <h3>Qualidade gráfica</h3>
+          <div class="seg" data-seg="quality">
+            <button data-v="baixo">Baixo</button><button data-v="medio">Médio</button><button data-v="alto">Alto</button>
+          </div>
+        </div>
+        <div class="set-group">
+          <h3>Resolução</h3>
+          <div class="seg" data-seg="res">
+            <button data-v="full">Tela Cheia</button><button data-v="cel">Celular (400x720)</button><button data-v="classico">Clássico (600x800)</button><button data-v="hd">HD (1280x720)</button><button data-v="custom">Personalizada</button>
+          </div>
+          <div class="custom-res" id="customRes">
+            <input type="number" id="inCW" min="240" max="3840" placeholder="Largura" /> <span>x</span>
+            <input type="number" id="inCH" min="240" max="2160" placeholder="Altura" />
+            <button class="btn small" id="btnApplyRes">APLICAR</button>
+          </div>
+        </div>
+        <button class="btn back">VOLTAR</button>
+      </div>
+    </section>
+
+    <!-- Pausa -->
+    <section id="scrPause" class="screen hidden dim">
+      <div class="card panel narrow">
+        <h2>Pausado</h2>
+        <button class="btn primary" id="btnResume">▶ CONTINUAR</button>
+        <button class="btn" id="btnPauseSettings">⚙️ CONFIGURAÇÕES</button>
+        <button class="btn" id="btnPauseMenu">🏠 MENU</button>
+      </div>
+    </section>
+
+    <!-- Fim de jogo -->
+    <section id="scrOver" class="screen hidden dim">
+      <div class="card panel narrow over">
+        <div class="over-reason" id="overReason">Bateu de frente!</div>
+        <div class="over-time-lbl">Você sobreviveu</div>
+        <div class="over-time" id="overTime">00:00.000</div>
+        <div class="new-record hidden" id="overNew">★ NOVO RECORDE! ★</div>
+        <div class="over-best">Recorde: <b id="overBest">00:00.000</b></div>
+        <button class="btn play" id="btnRetry">↻ JOGAR DE NOVO</button>
+        <p class="hint small">Espaço / Enter reinicia na hora</p>
+        <button class="btn" id="btnOverMenu">🏠 MENU</button>
+      </div>
+    </section>
+
+    <div id="toast"></div>
+  </div>
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>
