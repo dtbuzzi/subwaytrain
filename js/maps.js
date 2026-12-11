@@ -1,7 +1,7 @@
-// Definição dos 4 mapas
+// Definição dos 5 mapas (curto = rótulo da pílula no menu, peds = estilo dos pedestres)
 export const MAPS = [
   {
-    id: 'urbano', nome: 'Metrô Urbano', desc: 'Trilhos clássicos entre prédios coloridos.',
+    id: 'urbano', nome: 'Metrô Urbano', curto: 'Cidade', peds: 'urbano', desc: 'Trilhos clássicos entre prédios coloridos.',
     preview: ['#8fd3ff', '#ff6b6b', '#ffd166', '#6b6f7a'],
     sky: 0x8fd3ff, fog: 0x9fdcff, night: false,
     ground: 0x7c7f8a, bed: 0x8a7663, rail: 0xc7cfd8, sleeper: 0x5a3e2b, sidewalk: 0xd9cfbf, curb: 0xffcc33,
@@ -15,7 +15,7 @@ export const MAPS = [
     music: { root: 57, scale: [0, 3, 5, 7, 10], prog: [0, 5, 3, 4], wave: 'square', bpm: 124 },
   },
   {
-    id: 'cyber', nome: 'Cidade Cyberpunk', desc: 'Neon, chuva de luzes e arranha-céus.',
+    id: 'cyber', nome: 'Cidade Cyberpunk', curto: 'Neon', peds: 'cyber', desc: 'Neon, chuva de luzes e arranha-céus.',
     preview: ['#1a0b2e', '#ff2bd6', '#00f0ff', '#15152a'],
     sky: 0x1a0b2e, fog: 0x2a0f4a, night: true,
     ground: 0x17172b, bed: 0x22223d, rail: 0x00f0ff, railGlow: true, sleeper: 0x34345a, sidewalk: 0x2a2a48, curb: 0xff2bd6,
@@ -29,7 +29,7 @@ export const MAPS = [
     music: { root: 50, scale: [0, 3, 5, 7, 8, 10], prog: [0, 3, 5, 4], wave: 'sawtooth', bpm: 132 },
   },
   {
-    id: 'deserto', nome: 'Templo no Deserto', desc: 'Areia dourada, palmeiras e templos antigos.',
+    id: 'deserto', nome: 'Templo no Deserto', curto: 'Deserto', peds: 'deserto', desc: 'Areia dourada, palmeiras e templos antigos.',
     preview: ['#ffd9a0', '#d9a35f', '#3c9a3c', '#e8c07a'],
     sky: 0xffd49a, fog: 0xf6cf96, night: false,
     ground: 0xe8c07a, bed: 0xc9a063, rail: 0xa0896b, sleeper: 0x7a4f22, sidewalk: 0xdcb26c, curb: 0xb5733a,
@@ -42,7 +42,22 @@ export const MAPS = [
     music: { root: 52, scale: [0, 1, 4, 5, 7, 8, 11], prog: [0, 1, 0, 6], wave: 'triangle', bpm: 118 },
   },
   {
-    id: 'natal', nome: 'Especial de Natal', desc: 'Neve, pinheiros, presentes e trens natalinos!',
+    id: 'praia', nome: 'Praia Tropical', curto: 'Praia', peds: 'praia', beach: true,
+    desc: 'Calçadão, areia dourada, mar azul, coqueiros, quiosques e pranchas de surf.',
+    preview: ['#7fd8ff', '#ffd27a', '#1fb6c9', '#f4ead2'],
+    sky: 0x7fd4ff, fog: 0xbfeaff, night: false,
+    ground: 0xecd49c, bed: 0xcfb383, rail: 0xc7cfd8, sleeper: 0x8a5a33, sidewalk: 0xf3efe6, curb: 0x2ec4b6, wave: 0x1d1d24,
+    sea: 0x1fa9d6, seaDeep: 0x0f6fa8, foam: 0xffffff,
+    building: 'beach', buildings: [0xffb4a2, 0xffe5a0, 0xa0e7e5, 0xb4f8c8, 0xfbe7c6, 0xffaebc, 0xffffff], roof: 0xf7f7f7, window: 0x9be7ff,
+    stall: 'quiosque', counter: 0xb07a45, awnings: [[0xff6b6b, 0xffffff], [0x2ec4b6, 0xffffff], [0xffbe0b, 0xff006e], [0x3a86ff, 0xffffff]],
+    goods: [0x7cb518, 0xffbe0b, 0xff595e, 0x8ecae6],
+    extra: 'coqueiro', lampPole: 0x3d405b, lampLight: 0xfff3b0,
+    train: { bodies: [0x00b4d8, 0xff7f50, 0xffd166, 0x06d6a0, 0xef476f], roof: 0xf1f5f9, stripe: 0xffffff, base: 0x1d3557, window: 0xcaf0f8, roofExtra: 'surf' },
+    ramp: [0xff7f50, 0xffffff], barrier: [0x00b4d8, 0xffffff],
+    music: { root: 55, scale: [0, 2, 4, 7, 9], prog: [0, 4, 5, 3], wave: 'triangle', bpm: 122 },
+  },
+  {
+    id: 'natal', nome: 'Especial de Natal', curto: 'Natal', limitado: true, peds: 'natal', desc: 'Neve, pinheiros, presentes e trens natalinos!',
     preview: ['#cfe8ff', '#d62828', '#1f7a3f', '#f5f9ff'],
     sky: 0xbfdcf5, fog: 0xe3f0fb, night: false, forceSnow: true,
     ground: 0xf2f7fc, bed: 0xdde7f2, rail: 0xd62828, sleeper: 0x8b5a2b, sidewalk: 0xffffff, curb: 0xd62828,
